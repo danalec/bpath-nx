@@ -1,0 +1,137 @@
+{
+  "environment": {
+    "python": "3.14.6",
+    "networkx": "3.7",
+    "bpath_nx": "0.1.0",
+    "cpu": "AMD Ryzen 9 7950X3D 16-Core Processor",
+    "os": "Linux 6.18.58.1-microsoft-standard-WSL2"
+  },
+  "suites": [
+    {
+      "label": "Road Grid 102K (int weights [1..100])",
+      "nodes": 102400,
+      "edges": 204160,
+      "convert_ms": 32.77,
+      "workloads": {
+        "sssp_lengths": {
+          "nx_ms": 156.891,
+          "bpath_ms": 17.921,
+          "speedup": 8.75,
+          "nodes_settled": 102400
+        },
+        "p2p_path": {
+          "nx_ms": 196.739,
+          "bpath_ms": 6.784,
+          "speedup": 29.0,
+          "path_len": 291
+        },
+        "iso_1src": {
+          "nx_ms": 0.798,
+          "bpath_ms": 0.036,
+          "speedup": 22.17,
+          "nodes_settled": 863
+        },
+        "iso_10src": {
+          "nx_ms": 15.769,
+          "bpath_ms": 0.692,
+          "speedup": 22.79,
+          "nodes_settled": 10791
+        },
+        "ego_graph": {
+          "nx_ms": 5.017,
+          "bpath_ms": 3.73,
+          "speedup": 1.35,
+          "nodes_settled": 863
+        },
+        "voronoi_10seed": {
+          "bpath_ms": 23.246,
+          "nodes_settled": 102400
+        }
+      }
+    },
+    {
+      "label": "Road Grid 102K (float 10^6 dynamic range)",
+      "nodes": 102400,
+      "edges": 204160,
+      "convert_ms": 29.85,
+      "workloads": {
+        "sssp_lengths": {
+          "nx_ms": 260.269,
+          "bpath_ms": 21.236,
+          "speedup": 12.26,
+          "nodes_settled": 102400
+        },
+        "p2p_path": {
+          "nx_ms": 211.393,
+          "bpath_ms": 6.915,
+          "speedup": 30.57,
+          "path_len": 421
+        },
+        "iso_1src": {
+          "nx_ms": 0.04,
+          "bpath_ms": 0.011,
+          "speedup": 3.64,
+          "nodes_settled": 54
+        },
+        "iso_10src": {
+          "nx_ms": 0.334,
+          "bpath_ms": 0.025,
+          "speedup": 13.36,
+          "nodes_settled": 421
+        },
+        "ego_graph": {
+          "nx_ms": 0.298,
+          "bpath_ms": 0.237,
+          "speedup": 1.26,
+          "nodes_settled": 54
+        },
+        "voronoi_10seed": {
+          "bpath_ms": 25.665,
+          "nodes_settled": 102400
+        }
+      }
+    },
+    {
+      "label": "Random Network 50K (avg deg 20, ~1M arcs)",
+      "nodes": 50000,
+      "edges": 499891,
+      "convert_ms": 312.29,
+      "workloads": {
+        "sssp_lengths": {
+          "nx_ms": 753.994,
+          "bpath_ms": 12.834,
+          "speedup": 58.75,
+          "nodes_settled": 50000
+        },
+        "p2p_path": {
+          "nx_ms": 230.714,
+          "bpath_ms": 2.922,
+          "speedup": 78.96,
+          "path_len": 13
+        },
+        "iso_1src": {
+          "nx_ms": 0.311,
+          "bpath_ms": 0.014,
+          "speedup": 22.21,
+          "nodes_settled": 95
+        },
+        "iso_10src": {
+          "nx_ms": 1.373,
+          "bpath_ms": 0.051,
+          "speedup": 26.92,
+          "nodes_settled": 409
+        },
+        "ego_graph": {
+          "nx_ms": 0.853,
+          "bpath_ms": 0.613,
+          "speedup": 1.39,
+          "nodes_settled": 95
+        },
+        "voronoi_10seed": {
+          "bpath_ms": 13.834,
+          "nodes_settled": 50000
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,40 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "bpath-nx"
+version = "0.1.0"
+description = "Official NetworkX 3.x backend plugin powered by the exact C99 bpath shortest-path engine (2-level bitmap Dial ring + IEEE-754 Base-16/Base-2 Radix Heap + sublinear sparse queries)"
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+requires-python = ">=3.10"
+authors = [{ name = "Dan Alec", email = "danalec@gmail.com" }]
+keywords = ["networkx", "networkx-backend", "shortest-path", "dijkstra", "graph", "radix-heap", "isochrone"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Science/Research",
+    "Intended Audience :: Developers",
+    "Programming Language :: C",
+    "Programming Language :: Python :: 3",
+    "Topic :: Scientific/Engineering",
+]
+dependencies = ["networkx>=3.3"]
+
+[project.urls]
+Homepage = "https://github.com/danalec/bpath-nx"
+Repository = "https://github.com/danalec/bpath-nx"
+Engine = "https://github.com/danalec/bpath"
+
+[project.entry-points."networkx.backends"]
+bpath = "bpath_nx.interface:BackendInterface"
+
+[project.entry-points."networkx.backend_info"]
+bpath = "bpath_nx.interface:get_info"
+
+[tool.setuptools]
+package-dir = { "" = "src" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
