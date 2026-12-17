@@ -1,0 +1,9 @@
+include LICENSE README.md SECURITY.md pyproject.toml setup.py
+include deps/bpath/LICENSE
+include deps/bpath/include/*.h
+include deps/bpath/src/bpath.c
+include deps/bpath/src/common.c
+include deps/bpath/src/workspace.c
+include deps/bpath/src/dmmsy_internal.h
+recursive-include src *.py *.c
+recursive-include tests *.py
