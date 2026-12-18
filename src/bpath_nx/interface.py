@@ -8,9 +8,9 @@ from bpath_nx._info import DISPATCHED_FUNCTIONS, get_info
 from bpath_nx.graph import BpathGraph
 
 # Positional index of the weight/distance argument in each NetworkX function's
-# signature (NetworkX's @argmap binds arguments positionally into `args` before
-# calling `can_run`).
-_WEIGHT_ARG_SPEC: dict[str, tuple[int, str, object]] = {
+# signature (None for unweighted functions). NetworkX's @argmap binds arguments
+# positionally into `args` before calling `can_run`.
+_WEIGHT_ARG_SPEC: dict[str, tuple[int, str, object] | None] = {
     "single_source_dijkstra_path_length": (3, "weight", "weight"),
     "single_source_dijkstra_path": (3, "weight", "weight"),
     "single_source_dijkstra": (4, "weight", "weight"),
@@ -19,8 +19,15 @@ _WEIGHT_ARG_SPEC: dict[str, tuple[int, str, object]] = {
     "multi_source_dijkstra": (4, "weight", "weight"),
     "dijkstra_path": (3, "weight", "weight"),
     "dijkstra_path_length": (3, "weight", "weight"),
+    "bidirectional_dijkstra": (3, "weight", "weight"),
+    "bidirectional_shortest_path": None,
+    "astar_path": (4, "weight", "weight"),
+    "astar_path_length": (4, "weight", "weight"),
     "shortest_path": (3, "weight", None),
     "shortest_path_length": (3, "weight", None),
+    "single_source_shortest_path": None,
+    "single_source_shortest_path_length": None,
+    "has_path": None,
     "ego_graph": (5, "distance", None),
 }
 
@@ -49,8 +56,17 @@ class BackendInterface:
     multi_source_dijkstra = staticmethod(algorithms.multi_source_dijkstra)
     dijkstra_path = staticmethod(algorithms.dijkstra_path)
     dijkstra_path_length = staticmethod(algorithms.dijkstra_path_length)
+    bidirectional_dijkstra = staticmethod(algorithms.bidirectional_dijkstra)
+    bidirectional_shortest_path = staticmethod(algorithms.bidirectional_shortest_path)
+    astar_path = staticmethod(algorithms.astar_path)
+    astar_path_length = staticmethod(algorithms.astar_path_length)
     shortest_path = staticmethod(algorithms.shortest_path)
     shortest_path_length = staticmethod(algorithms.shortest_path_length)
+    single_source_shortest_path = staticmethod(algorithms.single_source_shortest_path)
+    single_source_shortest_path_length = staticmethod(
+        algorithms.single_source_shortest_path_length
+    )
+    has_path = staticmethod(algorithms.has_path)
     ego_graph = staticmethod(algorithms.ego_graph)
 
     @staticmethod
@@ -85,10 +101,18 @@ class BackendInterface:
         if isinstance(G, nx.Graph) and G.is_multigraph():
             return False
 
-        pos, key, default = _WEIGHT_ARG_SPEC[name]
-        weight = _get_arg(args, kwargs, pos, key, default)
-        if callable(weight):
-            return False
+        spec = _WEIGHT_ARG_SPEC[name]
+        weight = None
+        if spec is not None:
+            pos, key, default = spec
+            weight = _get_arg(args, kwargs, pos, key, default)
+            if callable(weight):
+                return False
+
+        if name in ("astar_path", "astar_path_length"):
+            heuristic = _get_arg(args, kwargs, 3, "heuristic", None)
+            if heuristic is not None:
+                return False
 
         if name in ("shortest_path", "shortest_path_length"):
             source = _get_arg(args, kwargs, 1, "source", None)
@@ -97,8 +121,6 @@ class BackendInterface:
             method = _get_arg(args, kwargs, 4, "method", "dijkstra")
             if method == "dijkstra":
                 return True
-            # NetworkX ignores method when weight is None (unweighted BFS),
-            # but still validates method is in ("dijkstra", "bellman-ford").
             if weight is None and method == "bellman-ford":
                 return True
             return False

@@ -411,3 +411,271 @@ def test_multithreaded_concurrent_queries_and_c_bounds_safety():
         csr.ego_nodes(bg.nodes, -1, 1.0)
     with pytest.raises(ValueError):
         csr.voronoi([], [0])
+
+
+# ---- v0.2 Tests: SIMD, New NetworkX Dispatches, ALT/Bi-ALT, Turns, FIFO TD, Compact ----
+
+
+def test_simd_kernel_introspection():
+    k = bpath_nx.detected_kernel()
+    supported = bpath_nx.supported_kernels()
+    assert isinstance(k, str) and len(k) > 0
+    assert "scalar" in supported
+    assert k in supported
+
+
+@pytest.mark.parametrize("directed", [True, False])
+def test_v02_new_networkx_dispatches(directed):
+    G, nodes = _make_random_digraph(160, 650, seed=2026)
+    if not directed:
+        G = G.to_undirected()
+    G.add_node("ISOLATED")
+
+    src, tgt = nodes[0], nodes[120]
+
+    # 1. bidirectional_dijkstra
+    ref_len, _ = nx.bidirectional_dijkstra(G, src, tgt, backend="networkx")
+    got_len, got_path = nx.bidirectional_dijkstra(G, src, tgt, backend="bpath")
+    assert math.isclose(ref_len, got_len, rel_tol=1e-12, abs_tol=1e-12)
+    assert got_path[0] == src and got_path[-1] == tgt
+    assert math.isclose(
+        sum(G[u][v]["weight"] for u, v in zip(got_path[:-1], got_path[1:])),
+        ref_len,
+        rel_tol=1e-12,
+        abs_tol=1e-12,
+    )
+    with pytest.raises(nx.NetworkXNoPath):
+        nx.bidirectional_dijkstra(G, src, "ISOLATED", backend="bpath")
+    with pytest.raises(nx.NodeNotFound):
+        nx.bidirectional_dijkstra(G, src, "MISSING", backend="bpath")
+
+    # 2. bidirectional_shortest_path (unweighted)
+    ref_bsp = nx.bidirectional_shortest_path(G, src, tgt, backend="networkx")
+    got_bsp = nx.bidirectional_shortest_path(G, src, tgt, backend="bpath")
+    assert len(got_bsp) == len(ref_bsp)
+    assert got_bsp[0] == src and got_bsp[-1] == tgt
+    assert all(G.has_edge(u, v) for u, v in zip(got_bsp[:-1], got_bsp[1:]))
+
+    # 3. astar_path & astar_path_length (heuristic=None, with & without cutoff)
+    ref_al = nx.astar_path_length(G, src, tgt, backend="networkx")
+    got_al = nx.astar_path_length(G, src, tgt, backend="bpath")
+    got_ap = nx.astar_path(G, src, tgt, backend="bpath")
+    assert math.isclose(ref_al, got_al, rel_tol=1e-12, abs_tol=1e-12)
+    assert got_ap[0] == src and got_ap[-1] == tgt
+    with pytest.raises(nx.NetworkXNoPath):
+        nx.astar_path_length(G, src, tgt, cutoff=ref_al - 1.0, backend="bpath")
+    assert (
+        BackendInterface.can_run(
+            "astar_path", (G, src, tgt, lambda u, v: 0.0, "weight"), {}
+        )
+        is False
+    )
+
+    # Direct bpath_nx.astar_path with consistent Manhattan heuristic on 2D grid
+    grid = nx.grid_2d_graph(20, 20)
+    for u, v in grid.edges():
+        grid[u][v]["weight"] = 1.0
+    h_manh = lambda a, b: abs(a[0] - b[0]) + abs(a[1] - b[1])  # noqa: E731
+    p_astar = bpath_nx.astar_path(grid, (0, 0), (19, 19), heuristic=h_manh)
+    assert len(p_astar) == 39
+    assert bpath_nx.astar_path_length(grid, (0, 0), (19, 19), heuristic=h_manh) == 38.0
+
+    # 4. single_source_shortest_path & single_source_shortest_path_length
+    for cutoff in (None, 2, 0, -1):
+        ref_ul = nx.single_source_shortest_path_length(
+            G, src, cutoff=cutoff, backend="networkx"
+        )
+        got_ul = nx.single_source_shortest_path_length(
+            G, src, cutoff=cutoff, backend="bpath"
+        )
+        assert ref_ul == got_ul
+        got_up = nx.single_source_shortest_path(
+            G, src, cutoff=cutoff, backend="bpath"
+        )
+        assert set(got_up.keys()) == set(ref_ul.keys())
+        for k, path in got_up.items():
+            assert path[0] == src and path[-1] == k and len(path) - 1 == ref_ul[k]
+
+    # 5. has_path
+    assert nx.has_path(G, src, tgt, backend="bpath") is True
+    assert nx.has_path(G, src, src, backend="bpath") is True
+    assert nx.has_path(G, src, "ISOLATED", backend="bpath") is False
+    with pytest.raises(nx.NodeNotFound):
+        nx.has_path(G, src, "MISSING", backend="bpath")
+
+
+def test_landmarks_alt_and_bi_alt_exactness():
+    G, nodes = _make_random_digraph(200, 900, seed=314)
+    # Add disconnected component to verify finite upper caps avoid NaN/Inf
+    G.add_edge("D0", "D1", weight=3.0)
+    G.add_node("ISOLATED")
+
+    bg = bpath_nx.from_networkx(G, weight="weight")
+    lm = bg.build_landmarks(k=12, weight="weight")
+    assert lm.k == 12
+    assert len(lm.selected_nodes()) == 12
+
+    for i in range(15):
+        s = nodes[i * 5]
+        t = nodes[199 - i * 7]
+        try:
+            ref = nx.dijkstra_path_length(G, s, t, backend="networkx")
+        except nx.NetworkXNoPath:
+            with pytest.raises(nx.NetworkXNoPath):
+                bpath_nx.alt_path(bg, s, t, landmarks=lm)
+            with pytest.raises(nx.NetworkXNoPath):
+                bpath_nx.bidirectional_alt_path(bg, s, t, landmarks=lm)
+            continue
+
+        assert lm.heuristic_forward(s, t) <= ref + 1e-9
+        assert lm.heuristic_backward(s, t) <= ref + 1e-9
+
+        alt_d = bpath_nx.alt_path_length(bg, s, t, landmarks=lm)
+        alt_p = bpath_nx.alt_path(bg, s, t, landmarks=lm)
+        bi_d = bpath_nx.bidirectional_alt_path_length(bg, s, t, landmarks=lm)
+        bi_p = bpath_nx.bidirectional_alt_path(bg, s, t, landmarks=lm)
+
+        assert math.isclose(alt_d, ref, rel_tol=1e-12, abs_tol=1e-12)
+        assert math.isclose(bi_d, ref, rel_tol=1e-12, abs_tol=1e-12)
+        assert alt_p[0] == s and alt_p[-1] == t
+        assert bi_p[0] == s and bi_p[-1] == t
+        assert math.isclose(
+            sum(G[u][v]["weight"] for u, v in zip(bi_p[:-1], bi_p[1:])),
+            ref,
+            rel_tol=1e-12,
+            abs_tol=1e-12,
+        )
+
+    # Disconnected pairs
+    with pytest.raises(nx.NetworkXNoPath):
+        bpath_nx.bidirectional_alt_path(bg, nodes[0], "ISOLATED", landmarks=lm)
+    assert bpath_nx.bidirectional_alt_path_length(bg, "D0", "D1", landmarks=lm) == 3.0
+
+
+def test_turn_restrictions_penalties_and_p_loop():
+    # Classic P-loop intersection: direct S -> X -> G is forbidden, must loop
+    # X -> A -> B -> X -> G (revisiting vertex X!).
+    G = nx.DiGraph()
+    G.add_edge("S", "X", weight=1.0)
+    G.add_edge("X", "G", weight=1.0)
+    G.add_edge("X", "A", weight=2.0)
+    G.add_edge("A", "B", weight=2.0)
+    G.add_edge("B", "X", weight=2.0)
+
+    bg = bpath_nx.from_networkx(G, weight="weight")
+    tt = bpath_nx.TurnTable(bg, forbidden=[("S", "X", "G")])
+    assert len(tt) == 1
+    assert math.isinf(tt.penalty("S", "X", "G"))
+    assert tt.penalty("B", "X", "G") == 0.0
+
+    dist, path = bpath_nx.shortest_path_with_turns(bg, "S", "G", tt)
+    assert dist == 8.0
+    assert path == ["S", "X", "A", "B", "X", "G"]
+
+    # Turn penalty instead of ban
+    tt_pen = bpath_nx.TurnTable(bg, penalties=[("S", "X", "G", 3.5)])
+    dist2, path2 = bpath_nx.shortest_path_with_turns(bg, "S", "G", tt_pen)
+    assert dist2 == 5.5
+    assert path2 == ["S", "X", "G"]
+
+    # Negative penalty rejected
+    with pytest.raises(ValueError):
+        bpath_nx.TurnTable(bg, penalties=[("S", "X", "G", -1.0)])
+
+
+def test_fifo_time_dependent_profiles_and_routing():
+    G = nx.DiGraph()
+    G.add_edge("A", "B", weight=5.0)
+    G.add_edge("B", "C", weight=5.0)
+    G.add_edge("A", "C", weight=15.0)
+
+    # Periodic 36-unit rush-hour profile on A->B: fast at t=0 (5.0), congested at t=8 (25.0),
+    # wrap-around from (20, 15) -> (36, 5) has slope -10/16 = -0.625 >= -1.0 (strict FIFO!).
+    rush = bpath_nx.TravelProfile(
+        [(0.0, 5.0), (8.0, 25.0), (20.0, 15.0)], period=36.0
+    )
+    assert rush.period == 36.0
+    assert len(rush) == 3
+    assert math.isclose(rush.eval(0.0), 5.0)
+    assert math.isclose(rush.eval(8.0), 25.0)
+    assert math.isclose(rush.eval(44.0), 25.0)  # periodic wrap-around (44 % 36 == 8)
+
+    # Non-FIFO profiles (slope < -1.0 interior OR periodic wrap-around) must be rejected
+    with pytest.raises(ValueError):
+        bpath_nx.TravelProfile([(0.0, 10.0), (1.0, 5.0)], period=0.0)
+    with pytest.raises(ValueError):
+        bpath_nx.TravelProfile([(0.0, 5.0), (8.0, 25.0), (20.0, 15.0)], period=24.0)
+
+    bg = bpath_nx.from_networkx(G, weight="weight")
+    pset = bg.build_profile_set({("A", "B"): rush}, weight="weight")
+
+    # Depart at t=0: A->B takes 5.0 + B->C takes 5.0 => arrival 10.0 (beats A->C = 15.0)
+    arr0, p0 = bpath_nx.shortest_path_time_dependent(bg, "A", "C", pset, departure_time=0.0)
+    assert math.isclose(arr0, 10.0, rel_tol=1e-9)
+    assert p0 == ["A", "B", "C"]
+
+    # Depart at t=8: A->B takes 25.0 (arrival 38.0), so direct A->C (8 + 15 = 23.0) wins!
+    arr8, p8 = bpath_nx.shortest_path_time_dependent(bg, "A", "C", pset, departure_time=8.0)
+    assert math.isclose(arr8, 23.0, rel_tol=1e-9)
+    assert p8 == ["A", "C"]
+
+    # Multi-source earliest arrival
+    arrivals = bpath_nx.solve_time_dependent(bg, ["A"], pset, departure_time=8.0)
+    assert math.isclose(arrivals["A"], 8.0)
+    assert math.isclose(arrivals["C"], 23.0)
+    assert math.isclose(arrivals["B"], 33.0)
+
+
+def test_compact_float32_mode_memory_and_exactness():
+    G = nx.grid_2d_graph(30, 30)
+    rng = random.Random(42)
+    for u, v in G.edges():
+        G[u][v]["weight"] = float(rng.randint(1, 50))
+
+    bg = bpath_nx.from_networkx(G, weight="weight")
+    cg = bpath_nx.from_networkx_compact(G, weight="weight")
+    cg2 = bg.to_compact(weight="weight")
+
+    assert cg.num_nodes() == bg.get_csr("weight").num_nodes() == 900
+    assert cg.num_arcs() == bg.get_csr("weight").num_arcs()
+    # Compact 8 B/arc CSR must use substantially less RAM than full 16 B/arc CSR
+    assert cg.memory_bytes() < bg.memory_bytes("weight") * 0.65
+    assert cg.memory_bytes() == cg2.memory_bytes()
+
+    src, tgt = (0, 0), (29, 29)
+    ref_len = nx.dijkstra_path_length(G, src, tgt, backend="networkx")
+    got_len, got_path = cg.shortest_path_with_length(src, tgt)
+    assert math.isclose(got_len, ref_len, rel_tol=1e-5)
+    assert got_path[0] == src and got_path[-1] == tgt
+    assert math.isclose(cg.shortest_path_length(src, tgt), ref_len, rel_tol=1e-5)
+
+    # Full SSSP
+    ref_sssp = nx.single_source_dijkstra_path_length(G, src, backend="networkx")
+    got_sssp = cg.sssp(src)
+    assert set(got_sssp.keys()) == set(ref_sssp.keys())
+    for k in ref_sssp:
+        assert math.isclose(got_sssp[k], ref_sssp[k], rel_tol=1e-5)
+
+    # Sublinear bounded driving_distance
+    ref_dd = nx.single_source_dijkstra_path_length(G, src, cutoff=120.0, backend="networkx")
+    got_dd = cg.driving_distance([src], budget=120.0)
+    assert set(got_dd.keys()) == set(ref_dd.keys())
+
+    # Compact Voronoi
+    seeds = [(0, 0), (0, 29), (29, 0), (29, 29)]
+    near_c, dist_c = cg.voronoi(seeds, max_cost=150.0)
+    near_f, dist_f = bpath_nx.voronoi(bg, seeds, max_cost=150.0)
+    assert set(near_c.keys()) == set(near_f.keys())
+    for k in dist_f:
+        assert math.isclose(dist_c[k], dist_f[k], rel_tol=1e-5)
+
+    # Thread safety on shared BpathCompactGraph
+    def compact_worker(i):
+        t = (i % 30, (i * 7) % 30)
+        return cg.shortest_path_length(src, t)
+
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        vals = list(pool.map(compact_worker, range(60)))
+    for i, val in enumerate(vals):
+        t = (i % 30, (i * 7) % 30)
+        assert math.isclose(val, ref_sssp[t], rel_tol=1e-5)

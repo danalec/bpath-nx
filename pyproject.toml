@@ -4,14 +4,14 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "bpath-nx"
-version = "0.1.0"
-description = "Official NetworkX 3.x backend plugin powered by the exact C99 bpath shortest-path engine (2-level bitmap Dial ring + IEEE-754 Base-16/Base-2 Radix Heap + sublinear sparse queries)"
+version = "0.2.0"
+description = "Official NetworkX 3.x backend plugin powered by the exact C99 bpath v0.2 shortest-path, ALT/Bi-ALT, road-routing, and compact float32 engine (runtime SIMD dispatch)"
 readme = "README.md"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
 requires-python = ">=3.10"
 authors = [{ name = "Dan Alec", email = "danalec@gmail.com" }]
-keywords = ["networkx", "networkx-backend", "shortest-path", "dijkstra", "graph", "radix-heap", "isochrone"]
+keywords = ["networkx", "networkx-backend", "shortest-path", "dijkstra", "astar", "bidirectional-dijkstra", "alt", "landmarks", "graph", "radix-heap", "isochrone", "turn-restrictions", "time-dependent"]
 classifiers = [
     "Development Status :: 4 - Beta",
     "Intended Audience :: Science/Research",
