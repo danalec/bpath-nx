@@ -1,0 +1,201 @@
+{
+  "environment": {
+    "python": "3.14.10",
+    "networkx": "3.7",
+    "bpath_nx": "0.2.0",
+    "simd_kernel": "avx512",
+    "cpu": "AMD Ryzen 7 255 w/ Radeon 780M Graphics",
+    "os": "Linux 7.3.8-1-cachyos"
+  },
+  "suites": [
+    {
+      "label": "Road Grid 102K (int weights [1..100])",
+      "nodes": 102400,
+      "edges": 204160,
+      "convert_ms": 37.28,
+      "csr_bytes": 6942724,
+      "compact_bytes": 3676164,
+      "compact_ram_reduction_pct": 47.1,
+      "workloads": {
+        "sssp_lengths": {
+          "nx_ms": 260.317,
+          "bpath_ms": 27.469,
+          "speedup": 9.48,
+          "nodes_settled": 102400
+        },
+        "p2p_path": {
+          "nx_ms": 317.123,
+          "bpath_ms": 7.038,
+          "speedup": 45.06,
+          "path_len": 291
+        },
+        "bidir_p2p": {
+          "nx_ms": 91.667,
+          "bpath_ms": 1.498,
+          "speedup": 61.19,
+          "path_len": 291
+        },
+        "bi_alt_16": {
+          "nx_ms": 91.667,
+          "bpath_ms": 0.021,
+          "landmarks_build_ms": 224.83,
+          "speedup_vs_nx": 4365.1,
+          "speedup_vs_uni": 335.1,
+          "path_len": 293
+        },
+        "iso_1src": {
+          "nx_ms": 1.268,
+          "bpath_ms": 0.053,
+          "speedup": 23.92,
+          "nodes_settled": 863
+        },
+        "iso_10src": {
+          "nx_ms": 26.619,
+          "bpath_ms": 1.644,
+          "speedup": 16.19,
+          "nodes_settled": 10791
+        },
+        "compact_driving_dist": {
+          "bpath_ms": 0.041,
+          "nodes_settled": 863
+        },
+        "ego_graph": {
+          "nx_ms": 7.995,
+          "bpath_ms": 5.357,
+          "speedup": 1.49,
+          "nodes_settled": 863
+        },
+        "voronoi_10seed": {
+          "bpath_ms": 36.859,
+          "nodes_settled": 102400
+        }
+      }
+    },
+    {
+      "label": "Road Grid 102K (float 10^6 dynamic range)",
+      "nodes": 102400,
+      "edges": 204160,
+      "convert_ms": 39.25,
+      "csr_bytes": 6942724,
+      "compact_bytes": 3676164,
+      "compact_ram_reduction_pct": 47.1,
+      "workloads": {
+        "sssp_lengths": {
+          "nx_ms": 473.818,
+          "bpath_ms": 32.331,
+          "speedup": 14.66,
+          "nodes_settled": 102400
+        },
+        "p2p_path": {
+          "nx_ms": 399.766,
+          "bpath_ms": 9.269,
+          "speedup": 43.13,
+          "path_len": 421
+        },
+        "bidir_p2p": {
+          "nx_ms": 89.625,
+          "bpath_ms": 1.665,
+          "speedup": 53.83,
+          "path_len": 421
+        },
+        "bi_alt_16": {
+          "nx_ms": 89.625,
+          "bpath_ms": 0.03,
+          "landmarks_build_ms": 417.22,
+          "speedup_vs_nx": 2987.5,
+          "speedup_vs_uni": 309.0,
+          "path_len": 421
+        },
+        "iso_1src": {
+          "nx_ms": 0.05,
+          "bpath_ms": 0.013,
+          "speedup": 3.85,
+          "nodes_settled": 54
+        },
+        "iso_10src": {
+          "nx_ms": 0.371,
+          "bpath_ms": 0.029,
+          "speedup": 12.79,
+          "nodes_settled": 421
+        },
+        "compact_driving_dist": {
+          "bpath_ms": 0.002,
+          "nodes_settled": 54
+        },
+        "ego_graph": {
+          "nx_ms": 0.356,
+          "bpath_ms": 0.305,
+          "speedup": 1.17,
+          "nodes_settled": 54
+        },
+        "voronoi_10seed": {
+          "bpath_ms": 54.399,
+          "nodes_settled": 102400
+        }
+      }
+    },
+    {
+      "label": "Random Network 50K (avg deg 20, ~1M arcs)",
+      "nodes": 50000,
+      "edges": 499891,
+      "convert_ms": 885.87,
+      "csr_bytes": 16196516,
+      "compact_bytes": 8198260,
+      "compact_ram_reduction_pct": 49.4,
+      "workloads": {
+        "sssp_lengths": {
+          "nx_ms": 2512.979,
+          "bpath_ms": 19.015,
+          "speedup": 132.16,
+          "nodes_settled": 50000
+        },
+        "p2p_path": {
+          "nx_ms": 409.214,
+          "bpath_ms": 2.995,
+          "speedup": 136.63,
+          "path_len": 13
+        },
+        "bidir_p2p": {
+          "nx_ms": 8.884,
+          "bpath_ms": 0.075,
+          "speedup": 118.45,
+          "path_len": 13
+        },
+        "iso_1src": {
+          "nx_ms": 0.404,
+          "bpath_ms": 0.018,
+          "speedup": 22.44,
+          "nodes_settled": 95
+        },
+        "iso_10src": {
+          "nx_ms": 1.743,
+          "bpath_ms": 0.049,
+          "speedup": 35.57,
+          "nodes_settled": 409
+        },
+        "compact_driving_dist": {
+          "bpath_ms": 0.005,
+          "nodes_settled": 95
+        },
+        "ego_graph": {
+          "nx_ms": 1.075,
+          "bpath_ms": 0.776,
+          "speedup": 1.39,
+          "nodes_settled": 95
+        },
+        "voronoi_10seed": {
+          "bpath_ms": 27.479,
+          "nodes_settled": 50000
+        }
+      }
+    }
+  ],
+  "road_routing_50hop": {
+    "turns_p2p_ms": 0.636,
+    "turns_dist": 1440.0,
+    "turns_hops": 57,
+    "fifo_td_p2p_ms": 0.167,
+    "fifo_td_arrival": 1070.5216943025591,
+    "fifo_td_hops": 51
+  }
+}

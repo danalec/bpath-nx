@@ -1,0 +1,40 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "bpath-nx"
+version = "0.2.0"
+description = "Official NetworkX 3.x backend plugin powered by the exact C99 bpath v0.2 shortest-path, ALT/Bi-ALT, road-routing, and compact float32 engine (runtime SIMD dispatch)"
+readme = "README.md"
+license = "AGPL-3.0-only"
+license-files = ["LICENSE"]
+requires-python = ">=3.10"
+authors = [{ name = "Dan Alec", email = "danalec@gmail.com" }]
+keywords = ["networkx", "networkx-backend", "shortest-path", "dijkstra", "astar", "bidirectional-dijkstra", "alt", "landmarks", "graph", "radix-heap", "isochrone", "turn-restrictions", "time-dependent"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Science/Research",
+    "Intended Audience :: Developers",
+    "Programming Language :: C",
+    "Programming Language :: Python :: 3",
+    "Topic :: Scientific/Engineering",
+]
+dependencies = ["networkx>=3.3"]
+
+[project.urls]
+Homepage = "https://github.com/danalec/bpath-nx"
+Repository = "https://github.com/danalec/bpath-nx"
+Engine = "https://github.com/danalec/bpath"
+
+[project.entry-points."networkx.backends"]
+bpath = "bpath_nx.interface:BackendInterface"
+
+[project.entry-points."networkx.backend_info"]
+bpath = "bpath_nx._info:get_info"
+
+[tool.setuptools]
+package-dir = { "" = "src" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
