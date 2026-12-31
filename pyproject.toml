@@ -7,8 +7,9 @@ name = "bpath-nx"
 version = "0.2.0"
 description = "Official NetworkX 3.x backend plugin powered by the exact C99 bpath v0.2 shortest-path, ALT/Bi-ALT, road-routing, and compact float32 engine (runtime SIMD dispatch)"
 readme = "README.md"
+# Dual-licensed: AGPL-3.0-only (LICENSE) or Commercial (LICENSE-COMMERCIAL.md); SPDX kept valid for PyPI/PEP 639.
 license = "AGPL-3.0-only"
-license-files = ["LICENSE"]
+license-files = ["LICENSE", "LICENSE-COMMERCIAL.md"]
 requires-python = ">=3.10"
 authors = [{ name = "Dan Alec", email = "danalec@gmail.com" }]
 keywords = ["networkx", "networkx-backend", "shortest-path", "dijkstra", "astar", "bidirectional-dijkstra", "alt", "landmarks", "graph", "radix-heap", "isochrone", "turn-restrictions", "time-dependent"]
